@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>איסוף סחורה - DemoLab</title>
+<style>
+  :root {
+    --teal: #0e7c7b;
+    --teal-dark: #084a49;
+    --bg: #f3f7f6;
+    --panel: #ffffff;
+    --border: #d7e0df;
+    --text: #12181c;
+    --muted: #5c6b6a;
+    --danger: #b3261e;
+    --ok: #1a7a3c;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    background: var(--bg); color: var(--text);
+    -webkit-user-select: none; user-select: none;
+    overscroll-behavior: none;
+  }
+  #app { display: flex; flex-direction: column; height: 100%; padding: 24px; }
+  header { text-align: center; margin-bottom: 18px; }
+  header h1 { font-size: 26px; margin: 0; color: var(--teal-dark); }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+  .screen { flex: 1; display: none; flex-direction: column; min-height: 0; }
+  .screen.active { display: flex; }
+
+  /* ---- Scan screen ---- */
+  #scan-video-wrap {
+    position: relative; flex: 1; border-radius: 16px; overflow: hidden;
+    background: #000; border: 3px solid var(--border);
+  }
+  #scan-video { width: 100%; height: 100%; object-fit: cover; }
+  #scan-guide {
+    position: absolute; top: 30%; left: 15%; right: 15%; bottom: 30%;
+    border: 3px dashed rgba(255,255,255,0.85); border-radius: 12px; pointer-events: none;
+  }
+  #scan-status {
+    position: absolute; bottom: 14px; left: 0; right: 0; text-align: center;
+    color: #fff; font-size: 15px; text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+  }
+  .manual-entry-row { display: flex; gap: 10px; margin-top: 14px; }
+  .manual-entry-row input {
+    flex: 1; font-size: 20px; padding: 14px; border-radius: 10px; border: 2px solid var(--border);
+    text-align: center;
+  }
+  .manual-entry-row button { font-size: 18px; padding: 14px 20px; border-radius: 10px; border: none;
+    background: var(--teal); color: #fff; }
+
+  /* ---- Confirm document screen ---- */
+  .doc-card {
+    background: var(--panel); border: 2px solid var(--border); border-radius: 14px;
+    padding: 18px 20px; margin-bottom: 12px;
+  }
+  .doc-card .doc-title { font-size: 20px; font-weight: 700; color: var(--teal-dark); }
+  .doc-card .doc-row { display: flex; justify-content: space-between; font-size: 16px; margin-top: 6px; color: var(--muted); }
+  .doc-card .warning { color: var(--danger); font-weight: 600; margin-top: 8px; }
+  .doc-list { flex: 1; overflow-y: auto; }
+
+  .added-pill {
+    display: inline-flex; align-items: center; gap: 8px; background: #e4f2f1; color: var(--teal-dark);
+    padding: 6px 12px; border-radius: 999px; margin: 4px; font-size: 15px;
+  }
+  .added-pill button { border: none; background: none; color: var(--danger); font-size: 16px; cursor: pointer; }
+
+  /* ---- Details screen ---- */
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 15px; color: var(--muted); margin-bottom: 6px; }
+  .field input, .field select {
+    width: 100%; font-size: 18px; padding: 12px 14px; border-radius: 10px; border: 2px solid var(--border);
+  }
+  .pickup-type-row { display: flex; gap: 12px; margin-bottom: 16px; }
+  .pickup-type-btn {
+    flex: 1; padding: 16px; border-radius: 12px; border: 2px solid var(--border); background: #fff;
+    font-size: 16px; text-align: center;
+  }
+  .pickup-type-btn.selected { border-color: var(--teal); background: #e4f2f1; color: var(--teal-dark); font-weight: 700; }
+
+  /* ---- Signature screen ---- */
+  #sig-wrap { flex: 1; display: flex; flex-direction: column; }
+  #sig-canvas { flex: 1; border: 3px solid var(--border); border-radius: 14px; background: #fff; touch-action: none; }
+  .declaration-box {
+    background: #f3f7f6; border-right: 4px solid var(--teal); border-radius: 8px;
+    padding: 12px 16px; font-size: 15px; margin-bottom: 14px; color: var(--teal-dark); font-weight: 600;
+  }
+
+  /* ---- Done screen ---- */
+  #done-screen { align-items: center; justify-content: center; text-align: center; }
+  #done-icon { font-size: 72px; color: var(--ok); }
+
+  .btn-row { display: flex; gap: 12px; margin-top: 16px; }
+  .btn { flex: 1; font-size: 19px; padding: 16px; border-radius: 12px; border: none; }
+  .btn-primary { background: var(--teal); color: #fff; }
+  .btn-secondary { background: #fff; border: 2px solid var(--border); color: var(--text); }
+  .btn:disabled { opacity: 0.5; }
+
+  #error-toast {
+    display: none; position: fixed; top: 16px; left: 16px; right: 16px; z-index: 50;
+    background: var(--danger); color: #fff; padding: 14px 18px; border-radius: 10px; font-size: 16px;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>איסוף סחורה</h1>
+    <p>סרקו את הברקוד שעל המסמך כדי להתחיל</p>
+  </header>
+
+  <div id="error-toast"></div>
+
+  <!-- Screen 1: scan documents, build up a list -->
+  <section id="screen-scan" class="screen active">
+    <div id="scan-video-wrap">
+      <video id="scan-video" autoplay playsinline muted></video>
+      <div id="scan-guide"></div>
+      <div id="scan-status">מחפש ברקוד...</div>
+    </div>
+    <div class="manual-entry-row">
+      <input id="manual-doc-input" type="tel" inputmode="numeric" placeholder="או הקלידו מספר מסמך">
+      <button id="manual-doc-btn">הוסף</button>
+    </div>
+    <div id="added-docs" style="margin-top: 10px;"></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="scan-continue-btn" disabled>המשך</button>
+    </div>
+  </section>
+
+  <!-- Screen 2: who is collecting -->
+  <section id="screen-details" class="screen">
+    <div class="doc-list" id="details-doc-summary" style="margin-bottom: 16px;"></div>
+
+    <div class="pickup-type-row">
+      <button class="pickup-type-btn" data-type="courier">איסוף ע"י שליח</button>
+      <button class="pickup-type-btn" data-type="self">איסוף עצמי</button>
+    </div>
+
+    <div class="field" id="company-field" style="display:none;">
+      <label>חברת שילוח</label>
+      <select id="company-select">
+        <option value="">בחרו חברה...</option>
+        <option value="שליחי הדרום">שליחי הדרום</option>
+        <option value="אקספרס צפון">אקספרס צפון</option>
+        <option value="מהיר ליין">מהיר ליין</option>
+        <option value="__other__">אחר...</option>
+      </select>
+      <input id="company-other-input" style="display:none; margin-top: 8px;" placeholder="שם החברה">
+    </div>
+
+    <div class="field">
+      <label>טלפון האוסף</label>
+      <input id="signer-phone-input" type="tel" inputmode="numeric" placeholder="05XXXXXXXX">
+    </div>
+    <div class="field">
+      <label>שם האוסף</label>
+      <input id="signer-name-input" placeholder="שם מלא">
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="details-back-btn">חזרה</button>
+      <button class="btn btn-primary" id="details-continue-btn" disabled>להמשך לחתימה</button>
+    </div>
+  </section>
+
+  <!-- Screen 3: signature -->
+  <section id="screen-sign" class="screen">
+    <div class="declaration-box" id="declaration-text"></div>
+    <div id="sig-wrap">
+      <canvas id="sig-canvas"></canvas>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="sig-clear-btn">נקה</button>
+      <button class="btn btn-primary" id="sig-submit-btn" disabled>אשר וחתום</button>
+    </div>
+  </section>
+
+  <!-- Screen 4: done -->
+  <section id="screen-done" class="screen">
+    <div id="done-screen" style="flex:1; display:flex;">
+      <div>
+        <div id="done-icon">&#10003;</div>
+        <h2>האיסוף נרשם בהצלחה</h2>
+        <p id="done-sub" style="color: var(--muted);"></p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="/code39-reader.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // The kiosk talks to the server's /api/kiosk/* routes using a shared key
+  // baked into the shortcut URL saved on the tablet's home screen, e.g.
+  //   http://WH-PC1:3000/tablet?key=<KIOSK_KEY>
+  // There is no per-operator login on this screen by design - the tablet
+  // sits bolted to the counter in the service window and anyone standing
+  // there is, by definition, allowed to use it.
+  const params = new URLSearchParams(location.search);
+  const KIOSK_KEY = params.get('key') || '';
+  const DECLARATION_TEXT = 'אני מאשר/ת שאספתי מ-DemoLab את הסחורה לפי המסמכים המפורטים.';
+
+  const state = {
+    docs: [],           // [{table, docNum, docEntry, customerName}]
+    pickupType: null,
+    company: '',
+    signerPhone: '',
+    signerName: ''
+  };
+
+  const $ = (sel) => document.querySelector(sel);
+  const screens = {
+    scan: $('#screen-scan'), details: $('#screen-details'), sign: $('#screen-sign'), done: $('#screen-done')
+  };
+
+  function showScreen(name) {
+    Object.values(screens).forEach((s) => s.classList.remove('active'));
+    screens[name].classList.add('active');
+  }
+
+  function showError(msg) {
+    const toast = $('#error-toast');
+    toast.textContent = msg;
+    toast.style.display = 'block';
+    setTimeout(() => { toast.style.display = 'none'; }, 4000);
+  }
+
+  async function kioskFetch(path, opts) {
+    const sep = path.includes('?') ? '&' : '?';
+    const res = await fetch(`${path}${sep}key=${encodeURIComponent(KIOSK_KEY)}`, opts);
+    const body = await res.json().catch(() => ({ success: false, message: 'תשובה לא תקינה מהשרת' }));
+    if (!res.ok || !body.success) throw new Error(body.message || 'שגיאה בתקשורת עם השרת');
+    return body;
+  }
+
+  // ===================== Screen 1: scanning =====================
+
+  let scanning = false;
+  let videoStream = null;
+
+  async function startCamera() {
+    try {
+      videoStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+      });
+      $('#scan-video').srcObject = videoStream;
+      scanning = true;
+      requestAnimationFrame(scanLoop);
+    } catch (e) {
+      $('#scan-status').textContent = 'אין גישה למצלמה - הקלידו את מספר המסמך למטה';
+    }
+  }
+
+  const scanCanvas = document.createElement('canvas');
+  const scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+  let lastScanAt = 0;
+
+  function scanLoop(ts) {
+    if (!scanning) return;
+    const video = $('#scan-video');
+    if (video.readyState >= 2 && ts - lastScanAt > 250) {
+      lastScanAt = ts;
+      // Crop to roughly where #scan-guide is drawn, matching code39-reader's
+      // expectation of a tight crop around the barcode rather than a full frame.
+      const vw = video.videoWidth, vh = video.videoHeight;
+      if (vw && vh) {
+        const cropW = vw * 0.7, cropH = vh * 0.4;
+        const cropX = vw * 0.15, cropY = vh * 0.3;
+        scanCanvas.width = cropW; scanCanvas.height = cropH;
+        scanCtx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+        const imageData = scanCtx.getImageData(0, 0, cropW, cropH);
+        const decoded = window.Code39Reader && window.Code39Reader.scanFrameForCode39(imageData);
+        if (decoded) handleScannedCode(decoded);
+      }
+    }
+    requestAnimationFrame(scanLoop);
+  }
+
+  let lastHandledCode = null;
+  let lastHandledAt = 0;
+
+  function handleScannedCode(raw) {
+    // Expected format: "SBO 8 OINV 500123" or "SBO 8 ODLN 500123"
+    const parts = raw.trim().split(/\s+/);
+    const docNum = parts[parts.length - 1];
+    const table = parts[parts.length - 2];
+    if (!/^\d+$/.test(docNum) || !['OINV', 'ODLN'].includes(table)) return;
+    const key = `${table}:${docNum}`;
+    if (key === lastHandledCode && Date.now() - lastHandledAt < 3000) return; // debounce repeated frames
+    lastHandledCode = key; lastHandledAt = Date.now();
+    addDocument(table, docNum);
+  }
+
+  async function addDocument(table, docNum) {
+    if (state.docs.some((d) => d.table === table && d.docNum === docNum)) {
+      showError('המסמך כבר נוסף');
+      return;
+    }
+    $('#scan-status').textContent = 'בודק מול המערכת...';
+    try {
+      const body = await kioskFetch(`/api/kiosk/lookup?doc=${encodeURIComponent(docNum)}&table=${encodeURIComponent(table)}`);
+      const doc = body.doc;
+      if (!doc.ok) { showError(doc.error || 'המסמך לא נמצא'); $('#scan-status').textContent = 'מחפש ברקוד...'; return; }
+      if (doc.warning) showError(doc.warning);
+      state.docs.push({ table: doc.table, docNum: doc.docNum, docEntry: doc.docEntry, customerName: doc.customerName });
+      renderAddedDocs();
+      $('#scan-status').textContent = 'מחפש ברקוד...';
+    } catch (e) {
+      showError(e.message);
+      $('#scan-status').textContent = 'מחפש ברקוד...';
+    }
+  }
+
+  function renderAddedDocs() {
+    const wrap = $('#added-docs');
+    wrap.innerHTML = '';
+    state.docs.forEach((d, i) => {
+      const pill = document.createElement('span');
+      pill.className = 'added-pill';
+      pill.innerHTML = `<span>${d.table === 'OINV' ? 'חשבונית' : 'ת. משלוח'} ${d.docNum}</span>`;
+      const removeBtn = document.createElement('button');
+      removeBtn.textContent = '✕';
+      removeBtn.onclick = () => { state.docs.splice(i, 1); renderAddedDocs(); };
+      pill.appendChild(removeBtn);
+      wrap.appendChild(pill);
+    });
+    $('#scan-continue-btn').disabled = state.docs.length === 0;
+  }
+
+  $('#manual-doc-btn').addEventListener('click', () => {
+    const val = $('#manual-doc-input').value.trim();
+    if (!/^\d+$/.test(val)) { showError('מספר מסמך לא תקין'); return; }
+    $('#manual-doc-input').value = '';
+    addDocument(null, val); // null table -> server searches both invoice and delivery-note tables
+  });
+
+  $('#scan-continue-btn').addEventListener('click', () => {
+    scanning = false;
+    if (videoStream) videoStream.getTracks().forEach((t) => t.stop());
+    renderDetailsSummary();
+    showScreen('details');
+  });
+
+  // ===================== Screen 2: who is collecting =====================
+
+  function renderDetailsSummary() {
+    const wrap = $('#details-doc-summary');
+    wrap.innerHTML = state.docs.map((d) => `
+      <div class="doc-card">
+        <div class="doc-title">${d.table === 'OINV' ? 'חשבונית' : 'תעודת משלוח'} ${d.docNum}</div>
+        <div class="doc-row"><span>לקוח</span><span>${escapeHtml(d.customerName || '')}</span></div>
+      </div>`).join('');
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  document.querySelectorAll('.pickup-type-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.pickup-type-btn').forEach((b) => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      state.pickupType = btn.dataset.type;
+      $('#company-field').style.display = state.pickupType === 'courier' ? 'block' : 'none';
+      validateDetails();
+    });
+  });
+
+  $('#company-select').addEventListener('change', (e) => {
+    const other = e.target.value === '__other__';
+    $('#company-other-input').style.display = other ? 'block' : 'none';
+    state.company = other ? '' : e.target.value;
+    validateDetails();
+  });
+  $('#company-other-input').addEventListener('input', (e) => { state.company = e.target.value.trim(); validateDetails(); });
+  $('#signer-phone-input').addEventListener('input', (e) => { state.signerPhone = e.target.value.trim(); validateDetails(); });
+  $('#signer-name-input').addEventListener('input', (e) => { state.signerName = e.target.value.trim(); validateDetails(); });
+
+  function validateDetails() {
+    let ok = !!state.pickupType && !!state.signerName && /^0(5\d|[23489])\d{7}$/.test(normalizePhone(state.signerPhone));
+    if (state.pickupType === 'courier') ok = ok && !!state.company;
+    $('#details-continue-btn').disabled = !ok;
+  }
+
+  function normalizePhone(p) {
+    let s = String(p || '').replace(/\D/g, '');
+    if (s.startsWith('972')) s = '0' + s.slice(3);
+    return s;
+  }
+
+  $('#details-back-btn').addEventListener('click', () => { showScreen('scan'); startCamera(); scanning = true; requestAnimationFrame(scanLoop); });
+
+  $('#details-continue-btn').addEventListener('click', () => {
+    $('#declaration-text').textContent = DECLARATION_TEXT;
+    showScreen('sign');
+    setupSignatureCanvas();
+  });
+
+  // ===================== Screen 3: signature =====================
+
+  let sigCtx, sigHasStroke = false, drawing = false;
+
+  function setupSignatureCanvas() {
+    const canvas = $('#sig-canvas');
+    const rect = canvas.parentElement.getBoundingClientRect();
+    canvas.width = rect.width * devicePixelRatio;
+    canvas.height = rect.height * devicePixelRatio;
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    sigCtx = canvas.getContext('2d');
+    sigCtx.scale(devicePixelRatio, devicePixelRatio);
+    sigCtx.lineWidth = 3;
+    sigCtx.lineCap = 'round';
+    sigCtx.strokeStyle = '#12181c';
+    sigHasStroke = false;
+    $('#sig-submit-btn').disabled = true;
+
+    const pointerPos = (e) => {
+      const r = canvas.getBoundingClientRect();
+      const point = e.touches ? e.touches[0] : e;
+      return { x: point.clientX - r.left, y: point.clientY - r.top };
+    };
+    const start = (e) => { drawing = true; const p = pointerPos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); e.preventDefault(); };
+    const move = (e) => {
+      if (!drawing) return;
+      const p = pointerPos(e); sigCtx.lineTo(p.x, p.y); sigCtx.stroke();
+      sigHasStroke = true; $('#sig-submit-btn').disabled = false; e.preventDefault();
+    };
+    const end = () => { drawing = false; };
+
+    canvas.ontouchstart = start; canvas.ontouchmove = move; canvas.ontouchend = end;
+    canvas.onmousedown = start; canvas.onmousemove = move; canvas.onmouseup = end; canvas.onmouseleave = end;
+  }
+
+  $('#sig-clear-btn').addEventListener('click', () => {
+    const canvas = $('#sig-canvas');
+    sigCtx.clearRect(0, 0, canvas.width, canvas.height);
+    sigHasStroke = false;
+    $('#sig-submit-btn').disabled = true;
+  });
+
+  $('#sig-submit-btn').addEventListener('click', async () => {
+    if (!sigHasStroke) return;
+    $('#sig-submit-btn').disabled = true;
+    $('#sig-submit-btn').textContent = 'שומר...';
+    const signature = $('#sig-canvas').toDataURL('image/png');
+    try {
+      await kioskFetch('/api/kiosk/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          docs: state.docs.map((d) => ({ table: d.table, docNum: d.docNum })),
+          pickupType: state.pickupType,
+          company: state.company,
+          signerPhone: state.signerPhone,
+          signerName: state.signerName,
+          signature
+        })
+      });
+      $('#done-sub').textContent = `${state.docs.length} מסמכים נרשמו בהצלחה`;
+      showScreen('done');
+      setTimeout(resetKiosk, 5000);
+    } catch (e) {
+      showError(e.message);
+      $('#sig-submit-btn').disabled = false;
+      $('#sig-submit-btn').textContent = 'אשר וחתום';
+    }
+  });
+
+  function resetKiosk() {
+    state.docs = []; state.pickupType = null; state.company = ''; state.signerPhone = ''; state.signerName = '';
+    document.querySelectorAll('.pickup-type-btn').forEach((b) => b.classList.remove('selected'));
+    $('#company-field').style.display = 'none';
+    $('#signer-phone-input').value = '';
+    $('#signer-name-input').value = '';
+    $('#added-docs').innerHTML = '';
+    showScreen('scan');
+    startCamera();
+  }
+
+  // Pre-fill the last known name/company for a repeat courier, to save them
+  // retyping it every single pickup during the day.
+  $('#signer-phone-input').addEventListener('blur', async () => {
+    const phone = normalizePhone($('#signer-phone-input').value);
+    if (!/^0(5\d|[23489])\d{7}$/.test(phone)) return;
+    try {
+      const body = await kioskFetch(`/api/kiosk/driver?phone=${encodeURIComponent(phone)}`);
+      if (body.driver && !$('#signer-name-input').value) {
+        $('#signer-name-input').value = body.driver.name;
+        state.signerName = body.driver.name;
+        if (body.driver.company) {
+          const select = $('#company-select');
+          const match = Array.from(select.options).find((o) => o.value === body.driver.company);
+          if (match) select.value = body.driver.company;
+          else { select.value = '__other__'; $('#company-other-input').style.display = 'block'; $('#company-other-input').value = body.driver.company; }
+          state.company = body.driver.company;
+        }
+        validateDetails();
+      }
+    } catch (e) { /* best-effort convenience only */ }
+  });
+
+  if (!KIOSK_KEY) {
+    showError('לא הוגדר מפתח גישה למסך זה - פנו לפקיד');
+  } else {
+    startCamera();
+  }
+})();
+</script>
+</body>
+</html>
