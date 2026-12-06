@@ -4,6 +4,8 @@ A Node.js kiosk that replaced a paper sign-out sheet for goods picked up at the 
 
 This is a **clean-room recreation** of a system I designed and built end-to-end for a real warehouse operation. Server names, file paths, company names, and branding below are fictional; the architecture, the integration approach, and the specific technical problems solved are real.
 
+*A Hebrew-language write-up with more background and detail is available in [SUMMARY.he.md](SUMMARY.he.md).*
+
 ## Architecture
 
 ![Architecture diagram](architecture.png)
