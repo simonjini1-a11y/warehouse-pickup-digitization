@@ -1,4 +1,4 @@
-# Warehouse Pickup Digitization
+# Warehouse Pickup Digitization (sample)
 
 A Node.js kiosk that replaced a paper sign-out sheet for goods picked up at the warehouse service window: scan the invoice/delivery-note barcode, enter the courier's details, capture a signature on a tablet, and the system generates a signed PDF confirmation, validates the document against SAP Business One, and files the PDF automatically through the company's document-management system.
 
@@ -9,6 +9,8 @@ This is a **clean-room recreation** of a system I designed and built end-to-end 
 ## Architecture
 
 ![Architecture diagram](architecture.png)
+
+barcode scan (`code39-reader.js`) -> SAP B1 document check -> courier details -> tablet signature -> signed PDF (`generate-pdf.js`) -> SAP attachment + document-filing watched folder (`server.js`)
 
 1. **Scan** - the courier (or the counter clerk, for self-pickup) scans the Code 39 barcode already printed on the invoice or delivery note.
 2. **Lookup** - the kiosk validates the document against SAP Business One's Service Layer (not just that it exists - also that it isn't cancelled and hasn't already been picked up).
@@ -29,14 +31,23 @@ This is a **clean-room recreation** of a system I designed and built end-to-end 
 
 ```bash
 npm install
+for f in *.js test/*.js; do node --check "$f"; done   # syntax check
+npm test                  # node --test: unit tests for the RTL text splitter
 # A NotoSansHebrew.ttf (and optionally -Regular/-Bold variants) must sit
 # next to server.js for PDF generation to work - not included in this repo.
 node generate-pdf.js      # standalone self-test: builds test-output.pdf
-node server.js            # starts the kiosk + log server on :3000
+cp .env.example .env      # then fill in LOG_PASSWORD, KIOSK_KEY, SAP_USERNAME, SAP_PASSWORD
+node --env-file=.env server.js   # Node 20.6+; or export the variables and run `node server.js`
 ```
+
+The server starts on :3000. Credentials are read only from environment variables (documented in [.env.example](.env.example)); if `LOG_PASSWORD` or `KIOSK_KEY` is empty, the server prints a warning and keeps that entry point locked.
 
 Open `http://localhost:3000/tablet?key=<KIOSK_KEY>` on a tablet for the scan/sign flow, and `http://localhost:3000/log` for the pickup log (password-protected).
 
 ## What this is not
 
 This is a demonstration of the architecture and the specific problems it solves, not the production source. It does not connect to a real SAP B1 instance, does not contain real server names, file paths, customer data, or courier company names, and the SAP/document-filing sync in this version is stubbed for demonstration (`SKIP_SAP_LOOKUP`).
+
+## License
+
+MIT — see [LICENSE](LICENSE).

@@ -3,3 +3,6 @@ test-output.pdf
 NotoSansHebrew*.ttf
 deliveries.json
 drivers.json
+.env
+*.log
+*.json.tmp

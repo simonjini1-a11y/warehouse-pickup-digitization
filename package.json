@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test-pdf": "node generate-pdf.js"
+    "test-pdf": "node generate-pdf.js",
+    "test": "node --test"
   },
   "dependencies": {
     "pdf-lib": "^1.17.1",

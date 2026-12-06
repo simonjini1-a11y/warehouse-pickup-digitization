@@ -21,12 +21,13 @@ const { generateConfirmationPdf } = require('./generate-pdf');
 
 const PORT = 3000;
 
-// סיסמה לעמדה וליומן
-const LOG_PASSWORD = '<REDACTED>';
+// סיסמה לעמדה וליומן. נטען ממשתני סביבה (ראו .env.example); אם ריק, ההתחברות ליומן חסומה.
+const LOG_PASSWORD = process.env.LOG_PASSWORD || '';
 const LOG_SESSION_HOURS = 12;
 
 // מפתח הטאבלט. אותו מפתח מופיע בכתובת ששמורה בטאבלט (קיצור הדרך למסך הבית)
-const KIOSK_KEY = '<REDACTED>';
+// נטען ממשתני סביבה (ראו .env.example); אם ריק, ה-API של הטאבלט חסום.
+const KIOSK_KEY = process.env.KIOSK_KEY || '';
 
 // תיקייה משותפת שממנה סאפ קורא קבצים מצורפים (לשונית "קבצים מצורפים" במסמך)
 const ATTACHMENTS_DIR = 'C:\\demo-server\\attachments';
@@ -41,7 +42,7 @@ const SKIP_SAP_LOOKUP = true;
 //   INTAKE_DIR: '\\\\SRV-FILES01\\SHARES\\קליטת ברקוד',
 const DOCUMENT_ONE = {
     // השרת רץ היום על תחנת העבודה WH-PC1, לא על שרת הקבצים — נתיב מקומי (C:\...) לא נגיש משם.
-    // חייבים נתיב רשת (UNC) לתיקייה המשותפת שצריך ליצור על שרת הקבצים. ראו קרא_אותי.md, "חיבור ל-Document One".
+    // חייבים נתיב רשת (UNC) לתיקייה המשותפת שצריך ליצור על שרת הקבצים. ראו README.md.
     INTAKE_DIR: process.env.DEMO_D1_INTAKE || '\\\\SRV-FILES01\\סריקות',
     ERROR_DIR: process.env.DEMO_D1_ERROR || null   // תיקיית השגיאות של Document One, אם ידועה
 };
@@ -642,7 +643,7 @@ const server = http.createServer((req, res) => {
 
     if (req.method === 'POST' && p === '/api/login') {
         readBody(req, res, (data) => {
-            if (!safeEqual(data.password || '', LOG_PASSWORD)) {
+            if (!LOG_PASSWORD || !safeEqual(data.password || '', LOG_PASSWORD)) {
                 sendJson(res, 401, { success: false, message: 'סיסמה שגויה' });
                 return;
             }
@@ -664,7 +665,7 @@ const server = http.createServer((req, res) => {
     // ---------- הטאבלט (מוגן במפתח, בלי התחברות בסיסמה) ----------
     if (p.startsWith('/api/kiosk/')) {
         const key = url.searchParams.get('key') || req.headers['x-kiosk-key'] || '';
-        if (!safeEqual(key, KIOSK_KEY)) { sendJson(res, 403, { success: false, message: 'מפתח מסך שגוי' }); return; }
+        if (!KIOSK_KEY || !safeEqual(key, KIOSK_KEY)) { sendJson(res, 403, { success: false, message: 'מפתח מסך שגוי' }); return; }
 
         // ---------- טאבלט: סריקה, פרטים וחתימה על אותו מכשיר ----------
         if (req.method === 'GET' && p === '/api/kiosk/lookup') {
@@ -792,6 +793,9 @@ server.listen(PORT, () => {
     console.log(`Demo server running: http://localhost:${PORT}/tablet`);
     console.log(`Log:                 http://localhost:${PORT}/log`);
     if (!fs.existsSync(path.join(__dirname, 'NotoSansHebrew.ttf'))) console.warn('WARNING: NotoSansHebrew.ttf not found next to server.js - PDFs will not be created');
+    if (!LOG_PASSWORD) console.warn('WARNING: LOG_PASSWORD is not set - log/station login is disabled (see .env.example)');
+    if (!KIOSK_KEY) console.warn('WARNING: KIOSK_KEY is not set - tablet API is disabled (see .env.example)');
+    if (!sapConfig.USERNAME || !sapConfig.PASSWORD) console.warn('WARNING: SAP_USERNAME / SAP_PASSWORD are not set - SAP Service Layer login will fail (see .env.example)');
     console.log(DOCUMENT_ONE.INTAKE_DIR ? 'Document One intake: ON' : 'Document One intake: OFF (INTAKE_DIR not set)');
     setInterval(() => retryFailed().catch(e => console.error('Auto-retry error:', e.message)), RETRY_EVERY_MINUTES * 60 * 1000);
 });

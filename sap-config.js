@@ -8,6 +8,7 @@ module.exports = {
     SERVER: 'SRV-ERP01',
     PORT: 50000,
     COMPANY_DB: 'DEMOCO',
-    USERNAME: '<REDACTED>',
-    PASSWORD: '<REDACTED>' // להחליף בסיסמה האמיתית
+    // פרטי ההתחברות נטענים ממשתני סביבה בלבד (ראו .env.example), לעולם לא בקוד
+    USERNAME: process.env.SAP_USERNAME || '',
+    PASSWORD: process.env.SAP_PASSWORD || ''
 };
