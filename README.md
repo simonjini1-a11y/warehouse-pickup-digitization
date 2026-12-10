@@ -58,4 +58,4 @@ This is a demonstration of the architecture and the specific problems it solves,
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+All rights reserved — see [LICENSE](LICENSE). This is a public portfolio demo; viewing is welcome, but reuse requires permission.
