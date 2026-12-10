@@ -1,5 +1,9 @@
 # Warehouse Pickup Digitization (sample)
 
+A Node.js kiosk that replaces a paper sign-out sheet for warehouse goods pickup with a scan-sign-and-sync digital workflow.
+
+## Overview
+
 A Node.js kiosk that replaced a paper sign-out sheet for goods picked up at the warehouse service window: scan the invoice/delivery-note barcode, enter the courier's details, capture a signature on a tablet, and the system generates a signed PDF confirmation, validates the document against SAP Business One, and files the PDF automatically through the company's document-management system.
 
 This is a **clean-room recreation** of a system I designed and built end-to-end for a real warehouse operation. Server names, file paths, company names, and branding below are fictional; the architecture, the integration approach, and the specific technical problems solved are real.
@@ -19,13 +23,17 @@ barcode scan (`code39-reader.js`) -> SAP B1 document check -> courier details ->
 5. **PDF generation** - a signed confirmation PDF is built natively, with an embedded Hebrew font and the same Code 39 barcode redrawn on the document.
 6. **Dual sync** - the PDF is pushed to SAP B1 (as a document attachment via the Service Layer API) and dropped into a watched folder for the company's existing document-filing software, which picks it up and auto-indexes it by barcode.
 
-## What is production-grade here
+## Key features (what's production-grade here)
 
 - **No browser in the PDF pipeline.** The original approach used headless Chrome to render and print the confirmation PDF. That worked, but the warehouse PC's endpoint-security software intermittently killed the headless Chrome process, silently dropping confirmations. I replaced it with `pdf-lib`, drawing the PDF directly (text, lines, boxes, barcode, embedded signature image) with no browser process involved at all - the failure mode disappeared because its cause did too.
 - **A from-scratch Code 39 decoder** (`code39-reader.js`), written because the tablet's fixed-focus camera and variable counter lighting made generic "point a library at a `<video>` element" barcode scanners unreliable in practice. It does grayscale + unsharp masking to recover edge contrast, local adaptive thresholding so a shadow across half the label doesn't break the whole scan, and sweeps several scan angles since the barcode is rarely held perfectly level.
 - **A subtle RTL rendering bug, found and fixed.** Drawing a line of text that mixes Hebrew letters and digit runs in a single `pdf-lib` draw call scrambled the digit run's internal order (e.g. an invoice number would come out reversed) even though the Hebrew around it rendered correctly. The fix splits each line into alternating Hebrew/digit tokens and draws each token separately, positioned right-to-left in its original logical order - `generate-pdf.js`'s `splitForRTLDrawing` / `drawRTLLine`.
 - **Idempotent, auditable sync.** Every pickup is written to an append-only log before any external system is touched. SAP sync and document-filing sync are retried independently and automatically (a cron-style retry sweep) if either system was briefly unavailable, without re-processing pickups that already succeeded.
 - **A watchdog** (`watchdog.ps1`) runs as a scheduled task on the kiosk PC, since the PC sits unattended in the service window - it checks whether the server is listening on its port and restarts it if a crash was ever not immediately noticed.
+
+## Tech stack
+
+Node.js (>=16), `pdf-lib` and `@pdf-lib/fontkit` for native PDF generation with embedded Hebrew fonts, a hand-written Code 39 barcode decoder, Node's built-in test runner, and a PowerShell watchdog script for unattended kiosk operation.
 
 ## Run it
 
