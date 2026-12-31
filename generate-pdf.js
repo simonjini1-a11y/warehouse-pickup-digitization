@@ -278,9 +278,13 @@ async function generateConfirmationPdf({ doc, pickup, timestamp, signatureDataUr
   const label = DOC_TYPES[doc.table].label;
   const h1Size = 19;
   const h1Text = `${label} ${doc.docNum}`;
+  // h1Text is drawn with fontBold below, so its width must be measured with
+  // fontBold too - measuring with the regular font (as before) under-counts
+  // the width (bold glyphs are wider), which pushed the accent bar too close
+  // to / overlapping the text.
   const h1Width = (() => {
     let w = 0;
-    for (const t of splitForRTLDrawing(h1Text)) w += font.widthOfTextAtSize(t, h1Size);
+    for (const t of splitForRTLDrawing(h1Text)) w += fontBold.widthOfTextAtSize(t, h1Size);
     return w;
   })();
   const h1BarGap = 10;
